@@ -9,7 +9,7 @@ TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
 FAKE_HOME="$TMPDIR/Users/nicolasaubert"
-mkdir -p "$FAKE_HOME/Library/LaunchAgents" "$FAKE_HOME/.openclaw/bin" "$FAKE_HOME/.openclaw/logs" "$FAKE_HOME/.openclaw/scripts" "$FAKE_HOME/.openclaw/workspace/business_crm"
+mkdir -p "$FAKE_HOME/Library/LaunchAgents" "$FAKE_HOME/.openclaw/bin" "$FAKE_HOME/.openclaw/logs" "$FAKE_HOME/.openclaw/scripts" "$FAKE_HOME/.openclaw/workspace/business_crm" "$FAKE_HOME/.openclaw-remote/logs"
 
 EXPECTED_PLISTS=(
   ai.openclaw.gateway.plist
@@ -46,8 +46,9 @@ for p in "${EXPECTED_PLISTS[@]}"; do
 done
 
 # Assert no /Users/Didi survived
-if grep -l "/Users/Didi" "$FAKE_HOME/Library/LaunchAgents/"*.plist 2>/dev/null; then
-  echo "FAIL: at least one plist contains /Users/Didi after render"
+bad=$(grep -l "/Users/Didi" "$FAKE_HOME/Library/LaunchAgents/"*.plist 2>/dev/null || true)
+if [ -n "$bad" ]; then
+  echo "FAIL: plist(s) contain /Users/Didi after render: $bad"
   exit 1
 fi
 
