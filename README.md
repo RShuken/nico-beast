@@ -1,121 +1,33 @@
-# flyn-agent
+# Nico-Beast — OpenClaw stack for Nicolas Aubert's M4 Mac mini
 
-Private deploy repo for **Flyn** — Ryan's CEO of Mac Mini 4C.
+This repo is a forked-and-stripped Flynn baseline tuned for **arm64** on **48 GB RAM**, used to migrate Nicolas Aubert's running OpenClaw deployment from his old Intel Mac mini ("Philip") onto a brand-new M4 Mac mini ("Beast").
 
-Fully validated end-to-end on 2026-04-21. This repo carries:
-- The workspace files that drop into `~/.openclaw/workspace/` (persona, rules, tools, heartbeat, bootstrap)
-- An idempotent `deploy/install-flyn.sh` that stands Flyn up on a fresh Mac Mini
-- The REST-wrapper code + launchd plist for Graphiti structured memory
-- A `POSTMORTEM-2026-04-21.md` documenting everything that didn't work and why the repo is shaped the way it is
+It is a one-time, one-client install runbook plus migration scripts plus carried-forward lessons. It is **not** a generic any-client M4 framework.
 
-Read the postmortem FIRST before changing deploy scripts or workspace files. It captures the expensive lessons.
+## Audience
 
----
+- **Nicolas** at the keyboard on Beast, driving Claude Code through `INSTALL.md`.
+- **Ryan** (operator) plugged in via OAC, on standby for `/exec` rescue.
 
-## Architecture (as shipped)
-
-```
-Ryan (operator, via Telegram + direct)
-   │
-   ▼
-Flyn — Mac Mini 4C (OpenClaw 2026.4.15)
-   ├── Primary:          openai-codex/gpt-5.4  (OAuth subscription, flat-rate)
-   ├── Background:       ollama/gemma4:e4b     (local Metal, ~11 GB when hot, idle-unloads)
-   ├── Context engine:   Lossless Claw plugin  (plugins.slots.contextEngine)
-   ├── Embeddings:       OpenClaw memory: gemini-embedding-2-preview (cloud)
-   │                     Graphiti REST:   gemini-embedding-001 (cloud, stable)
-   │                     Local fallback:  EmbeddingGemma (via openclaw built-in)
-   ├── Vector store:     sqlite-vec (built-in)
-   └── Structured KG:    Graphiti + Neo4j  behind  Flask REST @ localhost:8100
-                         ↑ called by agent via curl from exec tool (NOT via MCP)
-   │
-   ▼ spawns on demand
-Sub-agents (for focused specialist tasks)
-```
-
-**Why REST + curl instead of MCP:** every MCP registration path we tried on OpenClaw 2026.4.15 resulted in the agent hallucinating tool calls. The exec/shell tool surfaces `curl` to the model correctly. Edge (Dan Caruso's production agent on the same OpenClaw version) uses the same REST + curl pattern. Full investigation in `POSTMORTEM-2026-04-21.md`.
-
----
-
-## Repo layout
-
-```
-flyn-agent/
-├── README.md                        ← this file
-├── POSTMORTEM-2026-04-21.md         ← what worked, what didn't, why
-├── workspace/                       → deploys to ~/.openclaw/workspace/
-│   ├── IDENTITY.md  SOUL.md  USER.md        (persona + operator profile)
-│   ├── AGENTS.md    HEARTBEAT.md  MEMORY.md (rules, pulses, hot-tier memory)
-│   ├── TOOLS.md                              (what Flyn has; curl patterns for KG)
-│   └── BOOTSTRAP.md                          (first-session checklist, agent-side)
-├── deploy/
-│   ├── install-flyn.sh              ← idempotent end-to-end deploy script
-│   ├── kg/
-│   │   └── flyn-graphiti-api.py     Flask REST wrapper (Graphiti + Neo4j → :8100)
-│   ├── launchd/
-│   │   └── ai.flyn.graphiti-api.plist.template  ({{HOME}} templated; install-flyn.sh renders)
-│   └── deprecated/                  (superseded docs, kept for audit trail)
-└── (inherited from openclaw-base upstream: skills/, templates/, audit/, install/, catalog.json)
-```
-
-## Deploy
-
-On the target Mac Mini:
+## Quick start (on Beast)
 
 ```bash
-git clone git@github.com:RShuken/flyn-agent.git
-cd flyn-agent
-./deploy/install-flyn.sh
+git clone <this-repo-url> ~/nico-beast
+cd ~/nico-beast
+claude  # opens Claude Code; first prompt: "Read INSTALL.md and walk me through it."
 ```
 
-The script is idempotent — safe to re-run. It:
-1. Verifies prerequisites (OpenClaw 2026.4.15+, Ollama 0.21+, Docker, tmux, Homebrew, Python 3.10+).
-2. Pulls `gemma4:e4b` (9.6 GB).
-3. Bootstraps auth profiles: `ollama:default`, prompts for Gemini key, generates Neo4j password.
-4. Starts Neo4j 5.26 in Docker with 1 GB heap cap, persistent volumes under the workspace.
-5. Creates the Graphiti Python venv + installs from `deploy/kg/requirements-lock.txt` (falls back to unpinned `graphiti-core[google-genai] + flask` if the lock file is missing).
-6. Deploys the REST wrapper + launchd plist; starts the service.
-7. Installs Lossless Claw plugin (`@martian-engineering/lossless-claw`).
-8. Additively sets OpenClaw config: heartbeat model, memorySearch (Gemini `gemini-embedding-2-preview` with local fallback), adds `gemma4:e4b` to the models allowlist, pins the context engine to `lossless-claw`.
-9. Rsyncs `workspace/*.md` into `~/.openclaw/workspace/`.
-10. Registers launchd pulses (5 heartbeats + `gemma4-warm-at-boot`) via `deploy/cron/register-flyn-crons.sh`.
-11. Restarts the gateway.
+## Layout
 
-On first session after install, Flyn runs the `workspace/BOOTSTRAP.md` checklist interactively with Ryan.
+- `INSTALL.md` — master runbook. Claude Code reads top-to-bottom.
+- `install/` — per-step install docs (prereqs, OpenClaw, Codex, gog, Telegram, launchd).
+- `migration/` — Philip→Beast data migration scripts (export, apply, verify, rollback).
+- `lessons-learned/` — reference docs distilled from past Intel-Mac deploy gotchas; Claude Code reads these to avoid repeating mistakes.
+- `templates/` — the Phillip persona workspace skeleton (IDENTITY/SOUL/MEMORY/etc.) and a base `openclaw.json`.
+- `deploy/launchd/` — plist templates rendered with Beast paths during install.
+- `tools/bin/` — generic versions of helper scripts (stuck-turn watchdog).
+- `tests/` — smoke tests for the install + migration scripts (run on Ryan's machine before shipping).
 
-## Upstream relationship
+## Source
 
-- **`openclaw-base`** (public, `RShuken/openclaw-base`) is the shared library — skill definitions, audit research, canonical templates.
-- **`flyn-agent`** (private, this repo) is the Flyn-specific deploy.
-- Git remote `upstream` points to openclaw-base. Pull library updates with `git fetch upstream && git merge upstream/main` — review conflicts in `workspace/` and `deploy/`.
-
-## Secrets
-
-Never committed. All keys and tokens live in `~/.openclaw/agents/main/agent/auth-profiles.json` on the deploy host. The install script reads from that file at runtime and prompts for missing keys. `deploy/install-flyn.sh` explicitly avoids embedding any secret in config files it writes.
-
-Required profiles after install:
-- `openai-codex:<email>` — OAuth (installed by `openclaw models auth login --provider openai-codex`)
-- `gemini:default` + `google:default` — same Gemini API key, both profile IDs needed
-- `ollama:default` — literal `"local"` token
-- `neo4j:default` — auto-generated during install; see uri/user/token fields
-
-## What's NOT in this deploy (deliberate choices, see POSTMORTEM for rationale)
-
-- No mem0 (Graphiti wins on temporal + schema evolution + no open CVE)
-- No OpenClaw MCP registration for the structured memory (agent-turn surface is broken for MCP in this version)
-- No Claude as primary (Codex OAuth is the cost-efficient path; Edge confirms this works)
-- No Obsidian (optional future overlay)
-- No `openclaw.json` committed in this repo (the live file on the deploy host carries other tooling's auth and must be edited additively)
-
----
-
-## Status
-
-| Phase | State |
-|-------|-------|
-| 1. Fork from openclaw-base + Flyn persona drafted | DONE |
-| 2. Workspace files (IDENTITY/SOUL/HEARTBEAT/etc) | DONE |
-| 3. Live install on 4C (Lossless Claw, Gemma 4, Gemini, Neo4j, Graphiti REST, launchd) | DONE 2026-04-21 |
-| 4. Agent successfully uses structured KG via curl-from-exec | PROVEN 2026-04-21 |
-| 5. Memory seeding + cron registration (launchd, 5 pulses + warm-at-boot) | DONE 2026-04-21 |
-| 6. Daily use + refinements based on what Flyn learns | ongoing |
+Forked from `flyn-agent` `main` at commit `7ac14f8` (2026-05-01).

@@ -1,27 +1,40 @@
-# macOS
-.DS_Store
-.AppleDouble
-.LSOverride
-Icon
+# Live data — never committed
+workspace/business_crm/
+workspace/data/
+workspace/IDENTITY.md
+workspace/SOUL.md
+workspace/USER.md
+workspace/MEMORY.md
+workspace/MEMORY_*.md
+workspace/HEARTBEAT.md
+workspace/TOOLS.md
+workspace/AGENTS.md
+workspace/openclaw.json
+workspace/sessions/
+workspace/quarantine/
 
-# Editors
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
+# Migration artifacts — local only
+*.tar.age
+*.tar.gz
+philip-export-*
+~/migration-archive/
 
-# Local-only workspace files (never commit secrets)
+# Secrets / tokens / auth
 .env
 .env.*
-!.env.example
-auth-profiles.json
-auth-state.json
-models.json.local
+*.token
+*.pem
+*.key
+.config/gog/
+.config/age/
 
-# Backups
-*.bak
-*.orig
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
 
-# OS / misc
-Thumbs.db
+# Logs
+*.log
+logs/
