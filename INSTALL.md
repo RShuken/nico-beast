@@ -10,7 +10,7 @@ Phase 1 — OAC bootstrap                 [Nicolas + Ryan]
 Phase 2 — Local Claude Code             [Nicolas]
 Phase 3 — Fresh OpenClaw stack          [Claude Code drives, Nicolas approves]
 Phase 4 — Migrate Philip's data         [Claude Code drives, Ryan online]   ← STOP if export fails
-Phase 5 — Telegram + LaunchAgents       [Claude Code drives]
+Phase 5 — Telegram + LaunchAgents       [Claude Code drives, Nicolas approves]
 Phase 6 — Cutover gate                  [verify.sh must exit 0]              ← STOP if verify fails
 Phase 7 — Philip retire                 [later same day or next day]
 ```
@@ -48,6 +48,7 @@ Ryan verifies via `/exec whoami` on Beast → `nicolasaubert`. Eyes-on confirmed
 ## Phase 3 — Fresh OpenClaw stack on Beast
 
 → Read and execute, in order:
+- `install/00-overview.md` (orientation only — read first, no actions)
 - `install/01-prereqs.md`
 - `install/02-openclaw-install.md`
 - `install/03-claude-code-config.md`
@@ -63,7 +64,7 @@ Ryan verifies via `/exec whoami` on Beast → `nicolasaubert`. Eyes-on confirmed
 1. Generate age key on Beast (`migration/apply-migration.sh` step 1).
 2. Pass pubkey to Philip (operator pastes via OAC).
 3. Ryan runs `migration/export-from-philip.sh` on Philip via OAC `/exec`. Output: `~/philip-export-2026-05-01.tar.age` on Philip.
-4. Nicolas scp's the tarball Beast: `scp Didi@<philip-lan-ip>:~/philip-export-2026-05-01.tar.age ~/migration-archive/`. Password `nico` (will rotate to SSH-key auth).
+4. Nicolas scp's the tarball to Beast: `scp Didi@<philip-lan-ip>:~/philip-export-2026-05-01.tar.age ~/migration-archive/`. (Philip's local username is `Didi` — do NOT change to `nicolasaubert`; that's Beast's username.) Password `nico` (will rotate to SSH-key auth).
 5. Drop Beast SSH pubkey into Philip's `~/.ssh/authorized_keys` for subsequent passwordless access.
 6. Run `migration/apply-migration.sh ~/migration-archive/philip-export-2026-05-01.tar.age` on Beast.
 
@@ -80,7 +81,13 @@ Ryan verifies via `/exec whoami` on Beast → `nicolasaubert`. Eyes-on confirmed
 ## Phase 6 — Cutover gate
 
 1. Run `migration/verify.sh` on Beast. **It must exit 0.** If not, see `migration/rollback.md`. Do not proceed.
-2. On Philip (via Ryan's OAC `/exec`): `launchctl bootout gui/$(id -u)/ai.openclaw.gateway` and the same for `node`, `com.openclaw.remote-agent`, `regen-schema`, `reply-tracker`, `stuck-turn-watchdog`. Confirm `pgrep -f openclaw` is empty on Philip.
+2. On Philip (via Ryan's OAC `/exec`): bootout all 6 LaunchAgents:
+   ```bash
+   for label in ai.openclaw.gateway ai.openclaw.node com.openclaw.remote-agent ai.openclaw.regen-schema ai.openclaw.reply-tracker ai.openclaw.stuck-turn-watchdog; do
+     launchctl bootout gui/$(id -u)/$label
+   done
+   ```
+   Confirm `pgrep -f openclaw` is empty on Philip.
 3. On Beast: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ai.openclaw.gateway.plist` and the same for `com.openclaw.remote-agent.plist`. Wait 60s.
 4. `~/.openclaw/bin/openclaw health` → `OK`.
 5. Nicolas sends a Telegram test message to `@alex_9000_bot` from his phone → Beast's gateway echoes back.
