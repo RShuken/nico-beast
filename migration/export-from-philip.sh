@@ -106,14 +106,26 @@ log "all openclaw processes stopped"
 # Step 4: sqlite .backup (consistent snapshot, not a raw file copy).
 log "snapshotting CRM via sqlite3 .backup"
 sqlite3 "$CRM_DB" ".backup '$STAGE_DIR/nicolas_crm.sqlite'"
-sqlite3 "$STAGE_DIR/nicolas_crm.sqlite" "PRAGMA integrity_check;" | head -5
+IC_RESULT=$(sqlite3 "$STAGE_DIR/nicolas_crm.sqlite" "PRAGMA integrity_check;")
+if [ "$IC_RESULT" != "ok" ]; then
+  echo "ERROR: CRM backup integrity_check failed:" >&2
+  echo "$IC_RESULT" | head -10 >&2
+  exit 5
+fi
+log "CRM backup integrity_check: ok"
+
+# Step 4b: copy quarantine/ into stage if it exists (forensic reference, not loaded by Beast)
+if [ -d "$HOME/.openclaw/quarantine" ] && [ -n "$(ls -A "$HOME/.openclaw/quarantine" 2>/dev/null)" ]; then
+  log "copying ~/.openclaw/quarantine/ into stage (non-empty)"
+  cp -R "$HOME/.openclaw/quarantine" "$STAGE_DIR/quarantine"
+fi
 
 # Step 5: tar the right paths.
 log "tarring relevant paths"
 tar -czf "$RAW_TGZ" \
-  --exclude="$HOME/.openclaw/tools" \
-  --exclude="$HOME/.openclaw/bin" \
-  --exclude="$HOME/.openclaw/logs" \
+  --exclude="Users/$(whoami)/.openclaw/tools" \
+  --exclude="Users/$(whoami)/.openclaw/bin" \
+  --exclude="Users/$(whoami)/.openclaw/logs" \
   -C / \
   "Users/$(whoami)/.openclaw/workspace" \
   "Users/$(whoami)/.openclaw/openclaw.json" \
@@ -128,7 +140,7 @@ tar -czf "$RAW_TGZ" \
   "Users/$(whoami)/Library/LaunchAgents/ai.openclaw.stuck-turn-watchdog.plist" \
   "Users/$(whoami)/.config/gog" \
   "Users/$(whoami)/.zshenv" \
-  -C "$STAGE_DIR" snapshot-counts.txt deviceId.txt philip-version.txt nicolas_crm.sqlite
+  -C "$STAGE_DIR" snapshot-counts.txt deviceId.txt philip-version.txt $([ -d "$STAGE_DIR/quarantine" ] && echo quarantine)
 
 ls -lh "$RAW_TGZ"
 
