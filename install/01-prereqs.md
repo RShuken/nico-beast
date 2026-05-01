@@ -8,11 +8,13 @@ Get Beast to a state where the rest of the install can proceed: Xcode Command Li
 
 ### 1. Xcode Command Line Tools
 
+INSTALL.md Phase 0 already runs this manually. The guard below makes it a safe no-op if CLT is already present (the typical case in Phase 3):
+
 ```bash
-xcode-select --install
+xcode-select -p >/dev/null 2>&1 || xcode-select --install
 ```
 
-If a popup appears, click *Install*. Wait for completion (~5 min). Verify:
+If a popup appears (CLT not present), click *Install* and wait for completion (~5 min). Verify:
 
 ```bash
 xcode-select -p
@@ -21,6 +23,14 @@ xcode-select -p
 Expected: `/Library/Developer/CommandLineTools` (or `/Applications/Xcode.app/...` if full Xcode is installed).
 
 ### 2. Homebrew (arm64)
+
+**Precheck — `nicolasaubert` must be a macOS administrator** (Homebrew calls `sudo` to create `/opt/homebrew`):
+
+```bash
+groups | grep -q admin && echo "admin: OK" || { echo "ERROR: nicolasaubert is not a macOS admin — Homebrew will fail. Open System Settings → Users & Groups and verify the Admin checkbox before continuing."; exit 1; }
+```
+
+If admin: OK, install Homebrew:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
