@@ -6,6 +6,7 @@ workspace/SOUL.md
 workspace/USER.md
 workspace/MEMORY.md
 workspace/MEMORY_*.md
+workspace/BOOTSTRAP.md
 workspace/HEARTBEAT.md
 workspace/TOOLS.md
 workspace/AGENTS.md
@@ -17,7 +18,7 @@ workspace/quarantine/
 *.tar.age
 *.tar.gz
 philip-export-*
-~/migration-archive/
+migration-archive/
 
 # Secrets / tokens / auth
 .env
