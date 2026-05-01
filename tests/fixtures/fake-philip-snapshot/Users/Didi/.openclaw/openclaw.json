@@ -1,0 +1,19 @@
+{
+  "agents": {
+    "defaults": {
+      "primary": "openai-codex/gpt-5.5",
+      "heartbeat": {"model": "openai-codex/gpt-5.5"},
+      "fallbacks": []
+    }
+  },
+  "plugins": {"allow": ["lossless-claw", "memory-core", "openai", "telegram"]},
+  "channels": {
+    "telegram": {
+      "bot_username": "alex_9000_bot",
+      "token": "FAKE_TEST_TOKEN",
+      "chats": [6929245940]
+    }
+  },
+  "workspace": {"path": "/Users/Didi/.openclaw/workspace"},
+  "logs": {"path": "/Users/Didi/.openclaw/logs"}
+}
