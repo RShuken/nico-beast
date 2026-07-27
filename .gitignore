@@ -39,3 +39,7 @@ migration-archive/
 # Logs
 *.log
 logs/
+
+# Python bytecode
+__pycache__/
+*.pyc
